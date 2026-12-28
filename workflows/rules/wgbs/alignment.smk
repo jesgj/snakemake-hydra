@@ -144,6 +144,8 @@ rule bismark_alignment:
     output:
         bam = os.path.join(ALIGN_DIR, "{sample}_pe.bam"),
         report = os.path.join(ALIGN_DIR, "{sample}_pe_report.txt")
+    benchmark:
+        os.path.join(ALIGN_DIR, "{sample}_pe.bam.benchmark.tsv")
     params:
         ref_dir = REF_DIR,
         parallel = lambda wildcards, threads: min(BISMARK_PARALLEL, threads),

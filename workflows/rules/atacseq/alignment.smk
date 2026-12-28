@@ -245,6 +245,8 @@ rule bowtie2_align_run_pe:
         index_validated = BOWTIE2_VALIDATION_MARKER
     output:
         bam = os.path.join(ALIGNMENT_DIR, "runs", "{sample}__{run}.sorted.bam")
+    benchmark:
+        os.path.join(ALIGNMENT_DIR, "runs", "{sample}__{run}.sorted.bam.benchmark.tsv")
     params:
         extra = BOWTIE2_EXTRA_ARGS,
         index_prefix = BOWTIE2_INDEX_PREFIX,

@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  HYDRA_PIXI_VERSION: v0.87.0
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -72,9 +75,9 @@ jobs:
           persist-credentials: false
 
       - name: Install locked environment
-        uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
         with:
-          pixi-version: v0.81.0
+          pixi-version: ${{ env.HYDRA_PIXI_VERSION }}
           locked: true
           cache: true
           cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -144,9 +147,9 @@ jobs:
           persist-credentials: false
 
       - name: Install locked environment
-        uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
         with:
-          pixi-version: v0.81.0
+          pixi-version: ${{ env.HYDRA_PIXI_VERSION }}
           locked: true
           cache: true
           cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

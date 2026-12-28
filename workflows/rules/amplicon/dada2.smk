@@ -17,6 +17,8 @@ rule denoise:
         multiqc=os.path.join(OUT, "amplicon_read_retention_mqc.tsv"),
         filtered=directory(os.path.join(OUT, "filtered")),
         errors=directory(os.path.join(OUT, "errors"))
+    benchmark:
+        os.path.join(OUT, "dada2.rds.benchmark.tsv")
     threads: THREADS
     log:
         os.path.join(LOG_DIR, "dada2.log")

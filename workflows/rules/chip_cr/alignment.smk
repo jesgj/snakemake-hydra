@@ -50,6 +50,8 @@ rule bowtie2_align_pe:
         index = BOWTIE2_INDEX_FILES
     output:
         bam = os.path.join(ALIGNMENT_DIR, "{sample}_pe.sorted.bam")
+    benchmark:
+        os.path.join(ALIGNMENT_DIR, "{sample}_pe.sorted.bam.benchmark.tsv")
     params:
         extra = BOWTIE2_EXTRA_ARGS,
         index_prefix = BOWTIE2_INDEX_PREFIX,
@@ -57,7 +59,9 @@ rule bowtie2_align_pe:
         rg_sm = lambda wildcards: f"SM:{SAMPLES_INFO[wildcards.sample]['read_group']['sample']}",
         rg_lb = lambda wildcards: f"LB:{SAMPLES_INFO[wildcards.sample]['read_group']['library']}",
         rg_pl = lambda wildcards: f"PL:{SAMPLES_INFO[wildcards.sample]['read_group']['platform']}",
-        rg_pu = lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}"
+        rg_pu = lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}",
+        align_threads=lambda wildcards, threads: max(1, threads // 2),
+        sort_extra_threads=lambda wildcards, threads: max(0, threads - threads // 2 - 1)
     threads: 8
     log:
         out=os.path.join("logs", config["pipeline"], "bowtie2_align", "{sample}_pe.log.out"),
@@ -65,13 +69,22 @@ rule bowtie2_align_pe:
     shell:
         """
         set -euo pipefail
-        (pixi run bowtie2 -p {threads} {params.extra} -x {params.index_prefix:q} \
-        --rg-id {params.rg_id:q} \
-        --rg {params.rg_sm:q} --rg {params.rg_lb:q} \
-        --rg {params.rg_pl:q} --rg {params.rg_pu:q} \
-        -1 {input.r1:q} -2 {input.r2:q} | \
-        pixi run samtools view -bS - | \
-        pixi run samtools sort -@ {threads} - -o {output.bam:q}) > {log.out:q} 2> {log.err:q}
+        (
+          ALIGN_CMD=(pixi run bowtie2 -p {params.align_threads} {params.extra} -x {params.index_prefix:q}
+            --rg-id {params.rg_id:q}
+            --rg {params.rg_sm:q} --rg {params.rg_lb:q}
+            --rg {params.rg_pl:q} --rg {params.rg_pu:q}
+            -1 {input.r1:q} -2 {input.r2:q})
+          if [ {threads} -eq 1 ]; then
+            TMP_SAM=$(mktemp {output.bam:q}.XXXXXX.sam)
+            trap 'rm -f -- "$TMP_SAM"' EXIT
+            "${{ALIGN_CMD[@]}}" > "$TMP_SAM"
+            pixi run samtools sort -@ 0 -o {output.bam:q} "$TMP_SAM"
+          else
+            "${{ALIGN_CMD[@]}}" |
+              pixi run samtools sort -@ {params.sort_extra_threads} -o {output.bam:q} -
+          fi
+        ) > {log.out:q} 2> {log.err:q}
         """
 
 rule bowtie2_align_se:
@@ -84,6 +97,8 @@ rule bowtie2_align_se:
         index = BOWTIE2_INDEX_FILES
     output:
         bam = os.path.join(ALIGNMENT_DIR, "{sample}_se.sorted.bam")
+    benchmark:
+        os.path.join(ALIGNMENT_DIR, "{sample}_se.sorted.bam.benchmark.tsv")
     params:
         extra = BOWTIE2_EXTRA_ARGS,
         index_prefix = BOWTIE2_INDEX_PREFIX,
@@ -91,7 +106,9 @@ rule bowtie2_align_se:
         rg_sm = lambda wildcards: f"SM:{SAMPLES_INFO[wildcards.sample]['read_group']['sample']}",
         rg_lb = lambda wildcards: f"LB:{SAMPLES_INFO[wildcards.sample]['read_group']['library']}",
         rg_pl = lambda wildcards: f"PL:{SAMPLES_INFO[wildcards.sample]['read_group']['platform']}",
-        rg_pu = lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}"
+        rg_pu = lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}",
+        align_threads=lambda wildcards, threads: max(1, threads // 2),
+        sort_extra_threads=lambda wildcards, threads: max(0, threads - threads // 2 - 1)
     threads: 8
     log:
         out=os.path.join("logs", config["pipeline"], "bowtie2_align", "{sample}_se.log.out"),
@@ -99,11 +116,20 @@ rule bowtie2_align_se:
     shell:
         """
         set -euo pipefail
-        (pixi run bowtie2 -p {threads} {params.extra} -x {params.index_prefix:q} \
-        --rg-id {params.rg_id:q} \
-        --rg {params.rg_sm:q} --rg {params.rg_lb:q} \
-        --rg {params.rg_pl:q} --rg {params.rg_pu:q} \
-        -U {input.r1:q} | \
-        pixi run samtools view -bS - | \
-        pixi run samtools sort -@ {threads} - -o {output.bam:q}) > {log.out:q} 2> {log.err:q}
+        (
+          ALIGN_CMD=(pixi run bowtie2 -p {params.align_threads} {params.extra} -x {params.index_prefix:q}
+            --rg-id {params.rg_id:q}
+            --rg {params.rg_sm:q} --rg {params.rg_lb:q}
+            --rg {params.rg_pl:q} --rg {params.rg_pu:q}
+            -U {input.r1:q})
+          if [ {threads} -eq 1 ]; then
+            TMP_SAM=$(mktemp {output.bam:q}.XXXXXX.sam)
+            trap 'rm -f -- "$TMP_SAM"' EXIT
+            "${{ALIGN_CMD[@]}}" > "$TMP_SAM"
+            pixi run samtools sort -@ 0 -o {output.bam:q} "$TMP_SAM"
+          else
+            "${{ALIGN_CMD[@]}}" |
+              pixi run samtools sort -@ {params.sort_extra_threads} -o {output.bam:q} -
+          fi
+        ) > {log.out:q} 2> {log.err:q}
         """

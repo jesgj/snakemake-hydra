@@ -9,9 +9,13 @@
 #SBATCH --mem=26G
 #SBATCH --time=06:00:00 # Tiempo máximo de ejecución (horas:minutos:segundos)
 
-
-#cd $wdir
-#pwd
+# HYDRA_CORES permite reducir el paralelismo dentro de la reserva de Slurm.
+allocated=${SLURM_CPUS_PER_TASK-22}
+cores=${HYDRA_CORES-$allocated}
+if ! [[ $allocated =~ ^[1-9][0-9]{0,8}$ && $cores =~ ^[1-9][0-9]{0,8}$ ]] || (( cores > allocated )); then
+    echo "Use positive CPU counts with HYDRA_CORES <= SLURM_CPUS_PER_TASK ($allocated)." >&2
+    exit 2
+fi
 
 # run snakemake
-pixi run --locked snakemake --cores 22 -s Snakefile --until chip_cr_fastqc_raw_pe --latency-wait 60 --printshellcmds
+pixi run --locked snakemake --cores "$cores" -s Snakefile --until chip_cr_fastqc_raw_pe --latency-wait 60 --printshellcmds
