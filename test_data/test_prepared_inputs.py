@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise prepared fixture manifests without downloading or running a workflow."""
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,36 @@ from unittest.mock import patch
 import prepare
 
 CATALOG = json.loads((prepare.ROOT / "datasets.json").read_text())
+
+
+class DownloadTests(unittest.TestCase):
+    url = "https://ftp.sra.ebi.ac.uk/example.fastq.gz"
+
+    @patch("prepare.time.sleep")
+    @patch("prepare.subprocess.run")
+    def test_disconnect_then_range_rejected(self, run, sleep):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reads.gz"
+            def transfer(args, check):
+                if run.call_count == 1:
+                    path.write_bytes(b"partial")
+                    raise subprocess.CalledProcessError(56, args)
+                if run.call_count == 2:
+                    raise subprocess.CalledProcessError(33, args)
+            run.side_effect = transfer
+            prepare.fetch(self.url, path)
+            self.assertEqual(["--continue-at" in c.args[0] for c in run.call_args_list],
+                             [False, True, False])
+
+    @patch("prepare.time.sleep")
+    @patch("prepare.subprocess.run")
+    def test_exhaustion_and_size_limit(self, run, sleep):
+        for code, count in [(56, 8), (63, 1)]:
+            run.reset_mock()
+            run.side_effect = subprocess.CalledProcessError(code, "curl")
+            with self.assertRaises(subprocess.CalledProcessError):
+                prepare.fetch(self.url, Path("missing.fastq.gz"))
+            self.assertEqual(run.call_count, count)
 
 
 class PreparedInputsTests(unittest.TestCase):
