@@ -3,6 +3,9 @@
 Track notable changes and implementation work here.
 
 ## Implemented
+- Resume interrupted ENA fixture downloads with bounded retries and restart when the server rejects range requests.
+- Update CI to Pixi 0.87.0 and setup-pixi 0.11.4 with one shared CLI pin. Keep the existing v7 lockfile and scientific tool versions.
+- Split alignment and sorting CPU budgets for RNA and ChIP, honor Slurm allocations, add alignment and denoising benchmarks, and provide an optional memory profile.
 - Cache verified prepared fixture inputs in CI and collect lint once per workflow without reducing fixture or replay coverage.
 - 2026-11-19: Track isolated WGBS reference/index outputs and ATAC prebuilt index provenance; verify explicit fixture output contracts, compare clean RNA-seq and paired 16S replays, and retain locked run/input identities for CI and release evidence.
 - 2026-11-19: Add shared FASTQ synchronization/SE audit rules across the pipelines, deterministic Bowtie2/HISAT2/Bismark read groups with shared per-BAM validation, declared validator scripts as rule inputs, and fixed bare-mate discovery so `sample1`/`sample2` remain single-end samples. Amplicon keeps its existing shared-reader audit; merged read-group validation remains ATAC-only.

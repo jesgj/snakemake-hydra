@@ -58,7 +58,9 @@ using reservoir sampling. R1/R2 remain synchronized and retain their original
 sequences and qualities. Both temporary source files are deleted when that sample
 finishes, including on failure. Full source FASTQs are never pipeline inputs.
 The script rejects downloads larger than 100 MiB per file and retries failed
-transfers up to twice, including connection drops during a download.
+transfers up to twice outside ENA. For ENA it makes up to eight HTTP/1.1
+attempts with exponential backoff, resuming interrupted files where supported.
+Source checksum verification still runs before sampling.
 
 Only the sampled FASTQs and small references remain under this directory.
 `provenance.json` records actual source/retained counts, source and output SHA-256

@@ -44,6 +44,8 @@ rule hisat2_align_pe:
     output:
         bam=os.path.join(ALIGNMENT_DIR, "{sample}_pe.sorted.bam"),
         summary=os.path.join(ALIGNMENT_DIR, "{sample}_pe.hisat2.summary.txt")
+    benchmark:
+        os.path.join(ALIGNMENT_DIR, "{sample}_pe.sorted.bam.benchmark.tsv")
     params:
         extra=HISAT2_EXTRA_ARGS,
         index_prefix=HISAT2_INDEX_PREFIX,
@@ -51,23 +53,34 @@ rule hisat2_align_pe:
         rg_sm=lambda wildcards: f"SM:{SAMPLES_INFO[wildcards.sample]['read_group']['sample']}",
         rg_lb=lambda wildcards: f"LB:{SAMPLES_INFO[wildcards.sample]['read_group']['library']}",
         rg_pl=lambda wildcards: f"PL:{SAMPLES_INFO[wildcards.sample]['read_group']['platform']}",
-        rg_pu=lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}"
+        rg_pu=lambda wildcards: f"PU:{SAMPLES_INFO[wildcards.sample]['read_group']['platform_unit']}",
+        align_threads=lambda wildcards, threads: max(1, threads // 2),
+        sort_extra_threads=lambda wildcards, threads: max(0, threads - threads // 2 - 1)
     threads: 8
     log:
         os.path.join("logs", config["pipeline"], "hisat2_align", "{sample}_pe.log")
     shell:
         """
         set -euo pipefail
-        (pixi run hisat2 -p {threads} {params.extra} \
-        --rg-id {params.rg_id:q} \
-        --rg {params.rg_sm:q} \
-        --rg {params.rg_lb:q} \
-        --rg {params.rg_pl:q} \
-        --rg {params.rg_pu:q} \
-        --summary-file {output.summary:q} -x {params.index_prefix:q} \
-        -1 {input.r1:q} -2 {input.r2:q} | \
-        pixi run samtools view -bS - | \
-        pixi run samtools sort -@ {threads} - -o {output.bam:q}) > {log:q}.out 2> {log:q}.err
+        (
+          ALIGN_CMD=(pixi run hisat2 -p {params.align_threads} {params.extra}
+            --rg-id {params.rg_id:q}
+            --rg {params.rg_sm:q}
+            --rg {params.rg_lb:q}
+            --rg {params.rg_pl:q}
+            --rg {params.rg_pu:q}
+            --summary-file {output.summary:q} -x {params.index_prefix:q}
+            -1 {input.r1:q} -2 {input.r2:q})
+          if [ {threads} -eq 1 ]; then
+            TMP_SAM=$(mktemp {output.bam:q}.XXXXXX.sam)
+            trap 'rm -f -- "$TMP_SAM"' EXIT
+            "${{ALIGN_CMD[@]}}" > "$TMP_SAM"
+            pixi run samtools sort -@ 0 -o {output.bam:q} "$TMP_SAM"
+          else
+            "${{ALIGN_CMD[@]}}" |
+              pixi run samtools sort -@ {params.sort_extra_threads} -o {output.bam:q} -
+          fi
+        ) > {log:q}.out 2> {log:q}.err
         """
 
 rule samtools_index_aligned_bam:

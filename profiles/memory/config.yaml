@@ -1,0 +1,22 @@
+# Example scheduling estimates in MB. Supply the total via --resources mem_mb=...
+# Calibrate with peak RSS for your references, worker counts and Java heap.
+default-resources:
+  mem_mb: 2048
+set-resources:
+  rnaseq_hisat2_align_pe: {mem_mb: 12000}
+  chip_cr_bowtie2_align_pe: {mem_mb: 12000}
+  chip_cr_bowtie2_align_se: {mem_mb: 12000}
+  atacseq_bowtie2_align_run_pe: {mem_mb: 12000}
+  wgbs_bismark_alignment: {mem_mb: 32000}
+  wgbs_bismark_genome_preparation: {mem_mb: 16000}
+  wgbs_sambamba_sort: {mem_mb: 8000}
+  chip_cr_sambamba_filter_dedup_sort: {mem_mb: 8000}
+  atacseq_sambamba_filter_dedup_sort: {mem_mb: 8000}
+  rnaseq_picard_markduplicates: {mem_mb: 6144}
+  chip_cr_picard_collect_alignment_metrics_aligned: {mem_mb: 6144}
+  chip_cr_picard_collect_alignment_metrics_filtered: {mem_mb: 6144}
+  wgbs_picard_collect_alignment_metrics_filtered: {mem_mb: 6144}
+  atacseq_picard_markduplicates: {mem_mb: 4096}
+  atacseq_picard_collect_insert_size_metrics: {mem_mb: 4096}
+  amplicon_denoise: {mem_mb: 16000}
+  amplicon_taxonomy: {mem_mb: 16000}

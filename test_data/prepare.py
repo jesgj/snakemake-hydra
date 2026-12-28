@@ -7,6 +7,7 @@ import json
 import random
 import subprocess
 import tempfile
+import time
 from itertools import zip_longest
 from pathlib import Path
 
@@ -44,13 +45,32 @@ def digest(path, algorithm="sha256"):
 
 
 def fetch(url, path):
-    # Catalog sources are under 100 MiB per file. Reject accidental large downloads.
-    # Retry interrupted transfers (e.g. curl exit 56); -o lets curl reset partial files.
-    subprocess.run([
+    command = [
         "curl", "-L", "-f", "-sS", "--connect-timeout", "20", "--max-time", "180",
-        "--max-filesize", str(100 * 1024 * 1024), "--retry", "2", "--retry-all-errors",
-        "-o", str(path), url,
-    ], check=True)
+        "--max-filesize", str(100 * 1024 * 1024), "-o", str(path),
+    ]
+    if not url.startswith("https://ftp.sra.ebi.ac.uk/"):
+        subprocess.run(command + ["--retry", "2", "--retry-all-errors", url], check=True)
+        return
+
+    # Resume only partial data from this invocation. Callers verify the final digest.
+    resume = False
+    for attempt in range(8):
+        args = command + ["--http1.1"]
+        if resume:
+            args += ["--continue-at", "-"]
+        try:
+            subprocess.run(args + [url], check=True)
+            return
+        except subprocess.CalledProcessError as error:
+            if attempt == 7 or error.returncode not in {5, 6, 7, 18, 22, 28, 33, 35, 52, 55, 56}:
+                raise
+            # A server ignoring Range makes curl exit 33. Restart from zero.
+            resume = error.returncode != 33 and path.exists() and path.stat().st_size > 0
+            delay = min(2 ** attempt, 30)
+            print(f"ENA curl exit {error.returncode}, retrying {path.name} in {delay}s "
+                  f"(resume={resume})", flush=True)
+            time.sleep(delay)
 
 
 def verify_source(path, expected_sha256):

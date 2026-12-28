@@ -22,7 +22,7 @@ DADA2 denoising, optional reference-based taxonomy, and ASV/read-retention outpu
 
 ## Requirements
 - Linux.
-- [Pixi](https://pixi.sh/) installed.
+- [Pixi](https://pixi.sh/) installed. CI uses version 0.87.0 on Linux x86-64.
 - Disk space for FASTQ, BAM, reference indexes, and results.
 - Optional Graphviz `dot` to render DAG images.
 
@@ -30,6 +30,8 @@ DADA2 denoising, optional reference-based taxonomy, and ASV/read-retention outpu
 ```bash
 git clone <repo-url>
 cd snakemake-hydra
+pixi --version
+pixi lock --check
 pixi install --locked
 ```
 
@@ -129,6 +131,36 @@ Useful concrete dry-run targets:
 - ATAC-seq: `results/atacseq/peaks/sample_peaks.narrowPeak`.
 - ATAC-seq quantification: `results/atacseq/featurecounts/consensus_peak_counts.txt`.
 - MultiQC: `<multiqc_results_dir>/multiqc_report.html`.
+
+## CPU, memory and benchmarks
+
+The example Slurm launchers use `SLURM_CPUS_PER_TASK`. Set `HYDRA_CORES` to a
+smaller positive integer to limit concurrency. Outside Slurm the ceilings
+are 26 for the full run and 22 for initial QC. Check memory before using
+the full allocation. The scripts do not automatically enable a memory profile.
+
+RNA-seq and ChIP/CUT&RUN split the effective threads between the aligner
+and samtools sort. With one core, allow space for an uncompressed SAM beside
+the BAM. The job removes that temporary file on shell exit.
+
+To try the optional memory profile with an example 64,000 MB budget, run
+
+```bash
+pixi run --locked snakemake -n --cores 8 --workflow-profile profiles/memory --resources mem_mb=64000
+```
+
+Adjust the total to fit the allocation with headroom. Review
+`profiles/memory/config.yaml` before removing `-n`. Its per-job values
+are starting estimates, including a 2,048 MB fallback for unlisted rules.
+Tune them for your reference size, Java heap, Bismark worker count and
+observed peak memory. Snakemake uses these estimates for scheduling.
+They do not enforce process limits or request memory from Slurm.
+
+Alignment jobs write a sibling `*.bam.benchmark.tsv` per sample (per run
+for ATAC). Amplicon denoising writes `dada2.rds.benchmark.tsv`. Compare
+elapsed seconds and peak RSS on representative inputs at the same core
+count. Missing benchmark files can trigger reruns, including when upgrading
+an existing results directory. Inspect a dry-run first.
 
 ## Validation
 Small real-data fixtures for RNA-seq, WGBS, ChIP-seq/CUT&RUN, and both ATAC-seq
